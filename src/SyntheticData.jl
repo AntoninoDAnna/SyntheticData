@@ -1,13 +1,14 @@
 module SyntheticData
 import LinearAlgebra
+using Random
 
 @doc raw"""
-    gen_data(mu, sigma; N=1000,data=false)
+    gen_data(mu, sigma; N=1000,data=false, rng::AbstractRNG = Random.default_rng())
 
-It draws `N` random number from the Normal Distribution \mathcal{N}(x,`mu`, `sigma`^2). It returns the observed mean and variance. If `data` is set to `true`, it returns the drawn data.
+It draws `N` random number from the Normal Distribution \mathcal{N}(x,`mu`, `sigma`^2). `rng` specificy the Random Number Generator, which default to `Random.default_rng()`. It returns the observed mean and variance. If `data` is set to `true`, it returns the drawn data.
 """
-function gen_data(mu,sigma;N=1000, data=false)
-    aux = randn(typeof(mu),N)
+function gen_data(mu, sigma; N=1000, data=false, rng::AbstractRNG = Random.default_rng())
+    aux = randn(rng,typeof(mu),N)
     for i in eachindex(aux)
         aux[i] = aux[i]*sigma+mu;
     end
@@ -17,16 +18,16 @@ function gen_data(mu,sigma;N=1000, data=false)
 end
 
 @doc raw"""
-    gen_cov_data(mu, cov;N=1000, data=false)
+    gen_cov_data(mu, cov;N=1000, data=false, rng::AbstractRNG = Random.default_rng())
 
  It draws `N` vectors of length `length(mu)` from the  Multivariate Normal Distribution \mathcal{N}(x,`mu`,`cov`). It returns the observed mean and covariance matrix. If `data` is set to `true`, it returns the drawn data.
 """
-function gen_cov_data(mu, cov; data=false, N::Int=1000)
+function gen_cov_data(mu, cov; data=false, N::Int=1000, rng::AbstractRNG = Random.default_rng())
     if size(cov,1)!=length(mu)
         error("Dimension mismatch: the `mu` and `cov` have uncompatible dimensions")
     end
     L = LinearAlgebra.cholesky(cov).L;
-    aux = randn(eltype(mu),length(mu),N)
+    aux = randn(rng,eltype(mu),length(mu),N)
     temp = similar(mu)
 
     for j in axes(aux,2)
@@ -43,16 +44,16 @@ function gen_cov_data(mu, cov; data=false, N::Int=1000)
 end
 
 @doc raw"""
-    random_walk(mean; tol = 1.0, N=1000)
+    random_walk(mean; tol = 1.0, N=1000, rng::AbstractRNG = Random.default_rng())
 
   It generates a random walk around `mean` with tolerance `tol`. The random numbers are drawn from the Normal Distribution \mathcal{N}(x,`mean`, `tol`^2)$. It returns a vector with the generated data.
 """
-function random_walk(mean; tol=1.0, N=1000)
+function random_walk(mean; tol=1.0, N=1000, rng::AbstractRNG = Random.default_rng())
     x = zeros(N);
     T = eltype(mean)
-    x[1] = mean + randn(T)*tol
+    x[1] = mean + randn(rng, T)*tol
     for i in 2:N
-        x[i] = x[i-1] + randn(T)*tol
+        x[i] = x[i-1] + randn(rng, T)*tol
         if abs(x[i] - mean) > tol
             x[i] = x[i-1]
         end
@@ -64,55 +65,55 @@ __get_lambda(lambda) = k-> lambda
 __get_lambda(lambda::AbstractArray) = k-> lambda[k]
 
 @doc raw"""
-    gen_series!(dt,tau [,lambda]; N=1000, sigma=1.0)
+    gen_series!(dt,tau [,lambda]; N=1000, sigma=1.0, rng::AbstractRNG = Random.default_rng())
 
  It generates a Monte Carlo series of length `N`, with autocorrelations defined by `tau` and `lambda`. The resulting series is stored in `dt`. If `lambda` is not given, then `lambda` = 1/\sqrt{length(tau)}` is assumed.
 """
-function gen_series!(dt,tau,lambda;N=1000,sigma=1.0)
+function gen_series!(dt,tau,lambda;N=1000,sigma=1.0, rng::AbstractRNG = Random.default_rng())
     T = eltype(dt)
     nu = zeros(T,N)
     dt .= zero(T)
     _lambda = __get_lambda(lambda)
     for k in eachindex(tau)
         ap = tau[k] == 0.0 ? 0.0 : exp(-1.0/tau[k])
-        nu[1] = randn(T)*sigma
+        nu[1] = randn(rng,T)*sigma
         dt[1] += _lambda(k)*nu[1]
         for i in 2:N
-            nu[i] = sqrt(1-ap^2)*randn(T)*sigma + ap*nu[i-1]
+            nu[i] = sqrt(1-ap^2)*randn(rng,T)*sigma + ap*nu[i-1]
             dt[i]+= _lambda(k)*nu[i]
         end
     end
 end
 
-gen_series!(dt, tau; N=1000, sigma=1.0) =
+gen_series!(dt, tau; N=1000, sigma=1.0, rng::AbstractRNG = Random.default_rng()) =
     gen_series!(dt, tau,
                 fill( one( eltype( tau)) / sqrt( length( tau)), length( tau)),
-                N = N, sigma=sigma)
+                N = N, sigma=sigma, rng=rng)
 
 @doc raw"""
-    gen_series(mu, tau[, lambda]; N=1000, sigma)
+    gen_series(mu, tau[, lambda]; N=1000, sigma, rng::AbstractRNG = Random.default_rng())
 
 It generates a Monte Carlo Series of length `N` with autocorrelations defined by `tau` and `lambda`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed. It returns the Monte Carlo series generated
 """
-function gen_series(mu, tau; N::Int64=1000,sigma=1.0)
+function gen_series(mu, tau; N::Int64=1000,sigma=1.0, rng::AbstractRNG = Random.default_rng())
     dt = zeros(N)
-    gen_series!(dt,tau,N=N,sigma=sigma)
+    gen_series!(dt,tau,N=N,sigma=sigma,rng=rng)
     return dt.+ mu
 end
 
-function gen_series(μ,tau::Vector,λ::Vector;sigma::Float64=1.0, N::Int64=1000)
+function gen_series(μ,tau::Vector,λ::Vector;sigma::Float64=1.0, N::Int64=1000, rng::AbstractRNG = Random.default_rng())
     dt =zeros(N);
-    gen_series!(dt,tau,λ,N=N,sigma=sigma)
+    gen_series!(dt,tau,λ,N=N,sigma=sigma,rng=rng)
 
     return dt.+μ
 end
 
 @doc raw"""
-    gen_cov_series(mu, cov, tau[, lambda]; N=1000)
+    gen_cov_series(mu, cov, tau[, lambda]; N=1000, rng::AbstractRNG = Random.default_rng())
 
 t generates `length(mu)` Monte Carlo series of length `N` with autocorrelations defined by `tau` and `lambda` and covariance defined by `cov`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed. It returns the Monte Carlo series generated.
 """
-function gen_cov_series(mu, cov, tau, lambda; N=1000)
+function gen_cov_series(mu, cov, tau, lambda; N=1000, rng::AbstractRNG = Random.default_rng())
     T = eltype(mu)
     np = length(mu)
     res = zeros(T,np,N);
@@ -120,7 +121,7 @@ function gen_cov_series(mu, cov, tau, lambda; N=1000)
     temp = similar(mu)
 
     for i in 1:np
-        gen_series!(view(res,i,:),tau,lambda,sigma=1.0,N=N)
+        gen_series!(view(res,i,:),tau,lambda,sigma=1.0,N=N,rng=rng)
     end
     for j in axes(res,2)
         LinearAlgebra.mul!(temp,L,view(res,:,j))
@@ -129,10 +130,10 @@ function gen_cov_series(mu, cov, tau, lambda; N=1000)
     return res;
 end
 
-gen_cov_series(mu,cov,tau;N =1000) =
+gen_cov_series(mu,cov,tau;N =1000, rng::AbstractRNG = Random.default_rng()) =
     gen_cov_series(mu,cov,tau,
                    fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),
-                   N=N)
+                   N=N,rng=rng)
 @doc raw"""
      real_taui(tau [,lambda])
 
