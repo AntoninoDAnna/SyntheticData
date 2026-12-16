@@ -150,18 +150,19 @@ function real_taui(tau, lambda)
     return 0.5 + aux/s
 end
 
-real_taui(tau) = real_taui(tau,fill(one(eltype(tau)),lenght(tau)))
+real_taui(tau) = real_taui(tau, fill(one(eltype(tau)) / sqrt(length(tau)), length(tau)))
 
 @doc raw"""
      to_cov(corr,sigma)
 
-It returns the covariance matrix given the correlation matrix `corr` and the standard deviations `sigma`
+It returns the covariance matrix given the correlation matrix `corr` and the standard deviations `sigma`,
+i.e. `cov[i,j] = corr[i,j]*sigma[i]*sigma[j]`. Note that `sigma` holds standard deviations, not variances.
 """
 function to_cov(corr,sigma)
     cov = similar(corr)
     for C in CartesianIndices(corr)
         i,j = Tuple(C)
-        cov[C] = corr[C]*sqrt(sigma[i]*sigma[j])
+        cov[C] = corr[C]*sigma[i]*sigma[j]
     end
     return cov
 end
