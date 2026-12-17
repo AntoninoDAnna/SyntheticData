@@ -46,12 +46,16 @@ end
 @doc raw"""
     random_walk(mean; tol = 1.0, N=1000, rng::AbstractRNG = Random.default_rng())
 
-  It generates a random walk around `mean` with tolerance `tol`. The random numbers are drawn from the Normal Distribution \mathcal{N}(x,`mean`, `tol`^2)$. It returns a vector with the generated data.
+It generates a random walk of length `N` that stays within `tol` of `mean`. The walk starts at
+`x[1] = mean`. At each following step a proposal `x[i-1] + tol*z` is drawn, with `z` from the
+Standard Normal Distribution ``\mathcal{N}(x,0,1)``, i.e. each step is drawn from ``\mathcal{N}(x,0,`tol`^2)``.
+If the proposal satisfies `abs(x[i] - mean) <= tol` it is accepted, otherwise it is rejected and the
+previous value is repeated, `x[i] = x[i-1]`. It returns a vector with the generated data.
 """
 function random_walk(mean; tol=1.0, N=1000, rng::AbstractRNG = Random.default_rng())
     x = zeros(N);
     T = eltype(mean)
-    x[1] = mean + randn(rng, T)*tol
+    x[1] = mean
     for i in 2:N
         x[i] = x[i-1] + randn(rng, T)*tol
         if abs(x[i] - mean) > tol
