@@ -149,7 +149,7 @@ function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::Abst
     return res;
 end
 
-gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:Real}, tau::AbstractArrayOrScalar{<:Real}; N =1000, rng::AbstractRNG = Random.default_rng())=
+gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:AbstractFloat}, tau::AbstractArrayOrScalar{<:Real}; N =1000, rng::AbstractRNG = Random.default_rng())=
     gen_cov_series(mu,cov,tau,fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),rng=rng,N=N)
 
 @doc raw"""
