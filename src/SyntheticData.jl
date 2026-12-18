@@ -93,7 +93,7 @@ function gen_series!(dt::AbstractArray{T},tau::AbstractArray{S},lambda::Union{Ab
     dt .= zero(U)
     _lambda = __get_lambda(lambda)
     for k in eachindex(tau)
-        ap = tau[k] == 0.0 ? 0.0 : exp(-1.0/tau[k])
+        ap = iszero(tau[k]) ? zero(U) : exp(-1.0/tau[k])
         nu[1] = randn(rng,U)*sigma
         dt[1] += _lambda(k)*nu[1]
         for i in 2:N
