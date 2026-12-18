@@ -72,7 +72,7 @@ __get_function(x::AbstractArray) = k-> x[k]
 function __validate_tau_and_lambda(tau::AbstractArrayOrScalar{<:Real}, lambda::AbstractArray{<:Real})
     length(tau) == length(lambda) || throw(DimensionMismatch("tau and lambda have incompatible dimensions"))
     all(>=(0),tau) || throw(ArgumentError("all elements in tau must be non-negative"))
-    all(!iszero,lambda) || throw(ArgumentError("all elements in lambda must non-zero"))
+    all(!iszero,lambda) || throw(ArgumentError("all elements in lambda must be non-zero"))
     nothing
 end
 
