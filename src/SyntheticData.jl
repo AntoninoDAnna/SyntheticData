@@ -67,29 +67,43 @@ end
 __get_lambda(lambda) = k-> lambda
 __get_lambda(lambda::AbstractArray) = k-> lambda[k]
 
+function __validate_tau_and_lambda(tau::AbstractArray{<:Real}, lambda::AbstractArray{<:Real})
+    length(tau) == length(lambda) || throw(DimensionMismatch("tau and lambda have incompatible dimensions"))
+    all(>(0),tau) || throw(ArgumentError("all elements in tau must be positive"))
+    all(>(0),lambda) || throw(ArgumentError("all elements in lambda must be positive"))
+    nothing
+end
+
+function __validate_tau_and_lambda(tau::AbstractArray{<:Real}, lambda::Real)
+    all(>(0),tau) || throw(ArgumentError("all elements in tau must be positive"))
+    lambda>0 || throw(ArgumentError("lambda must be positive"))
+    nothing
+end
+
 @doc raw"""
     gen_series!(dt,tau [,lambda]; N=1000, sigma=1.0, rng::AbstractRNG = Random.default_rng())
 
  It generates a Monte Carlo series of length `N`, with autocorrelations defined by `tau` and `lambda`. The resulting series is stored in `dt`. If `lambda` is not given, then `lambda` = 1/\sqrt{length(tau)}` is assumed.
 """
-function gen_series!(dt,tau,lambda;sigma=1.0, rng::AbstractRNG = Random.default_rng())
-    T = eltype(dt)
+function gen_series!(dt::AbstractArray{T},tau::AbstractArray{S},lambda::Union{AbstractArray{V},V}; sigma::R=1.0, rng::AbstractRNG = Random.default_rng()) where {T<:Real, S<:Real,V<:Real,R<:Real}
+    __validate_tau_and_lambda(tau,lambda)
+    U = float(promote_type(T,S,V,R))
     N=length(dt)
-    nu = zeros(T,N)
-    dt .= zero(T)
+    nu = zeros(U,N)
+    dt .= zero(U)
     _lambda = __get_lambda(lambda)
     for k in eachindex(tau)
         ap = tau[k] == 0.0 ? 0.0 : exp(-1.0/tau[k])
-        nu[1] = randn(rng,T)*sigma
+        nu[1] = randn(rng,U)*sigma
         dt[1] += _lambda(k)*nu[1]
         for i in 2:N
-            nu[i] = sqrt(1-ap^2)*randn(rng,T)*sigma + ap*nu[i-1]
+            nu[i] = sqrt(1-ap^2)*randn(rng,U)*sigma + ap*nu[i-1]
             dt[i]+= _lambda(k)*nu[i]
         end
     end
 end
 
-gen_series!(dt, tau;  sigma=1.0, rng::AbstractRNG = Random.default_rng()) =
+gen_series!(dt::AbstractArray{<:Real}, tau::AbstractArray{<:Real};  sigma::Real=1.0, rng::AbstractRNG = Random.default_rng()) =
     gen_series!(dt, tau, fill( one( eltype( tau)) / sqrt( length( tau)), length( tau)), sigma=sigma, rng=rng)
 
 @doc raw"""
@@ -97,17 +111,18 @@ gen_series!(dt, tau;  sigma=1.0, rng::AbstractRNG = Random.default_rng()) =
 
 It generates a Monte Carlo Series of length `N` with autocorrelations defined by `tau` and `lambda`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed. It returns the Monte Carlo series generated
 """
-function gen_series(mu, tau; N::Int64=1000,sigma=1.0, rng::AbstractRNG = Random.default_rng())
-    dt = zeros(N)
+function gen_series(mu::T, tau::AbstractArray{S}; N::Int64=1000,sigma::V=1.0, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real,V<:Real}
+    U = float(promote_type(T,S,V))
+    dt = zeros(U,N)
     gen_series!(dt,tau,sigma=sigma,rng=rng)
     return dt.+ mu
 end
 
-function gen_series(μ,tau::Vector,λ::Vector;sigma::Float64=1.0, N::Int64=1000, rng::AbstractRNG = Random.default_rng())
-    dt =zeros(N);
+function gen_series(mu::T,tau::AbstractArray{S},λ::Union{AbstractArray{R},R};sigma::V=1.0, N::Int64=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real,R<:Real,V<:Real}
+    U = float(promote_type(T,S,R,V))
+    dt =zeros(U,N);
     gen_series!(dt,tau,λ,sigma=sigma,rng=rng)
-
-    return dt.+μ
+    return dt.+mu
 end
 
 @doc raw"""
@@ -115,14 +130,13 @@ end
 
 t generates `length(mu)` Monte Carlo series of length `N` with autocorrelations defined by `tau` and `lambda` and covariance defined by `cov`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed. It returns the Monte Carlo series generated.
 """
-function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau, lambda; N=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real}
+function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::AbstractArray{V},lambda::Union{AbstractArray{R},R}; N=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real,V<:Real,R<:Real}
     length(mu) == size(cov,1) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
-    U = float(promote_type(S,T))
+    U = float(promote_type(S,T,V,R))
     np = length(mu)
     res = zeros(U,np,N);
     L = LinearAlgebra.cholesky(cov).L;
     temp = similar(mu,U)
-
     for i in 1:np
         gen_series!(view(res,i,:),tau,lambda,sigma=1.0,rng=rng)
     end
@@ -133,7 +147,7 @@ function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau, lamb
     return res;
 end
 
-gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:Real},tau;N =1000, rng::AbstractRNG = Random.default_rng())=
+gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:Real}, tau::AbstractArray{<:Real}; N =1000, rng::AbstractRNG = Random.default_rng())=
     gen_cov_series(mu,cov,tau,fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),rng=rng)
 
 @doc raw"""
@@ -141,18 +155,21 @@ gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:Real},tau;N =100
 
 It returns the true `\tau_{\rm int}` associate to the autocorrelation function defined by `tau` and `lambda`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed.
 """
-function real_taui(tau, lambda)
-    aux = zero(eltype(tau))
-    s = zero(eltype(lambda))
-    for (t,l) in zip(tau,lambda)
-        ap = t == zero(eltype(tau)) ? zero(eltype(tau)) : exp(-1.0/t)
-        aux +=  l^2 / (1.0 / ap -1)
-        s += l^2
+function real_taui(tau::AbstractArray{T}, lambda::Union{AbstractArray{R},R}) where {T<:Real,R<:Real}
+    __validate_tau_and_lambda(tau,lambda)
+    U = float(promote_type(T,R))
+    aux = zero(U)
+    s = zero(U)
+    get_lambda = __get_lambda(lambda)
+    for (i,t) in enumerate(tau)
+        ap = iszero(t) ? zero(U) : exp(-1.0/t)
+        aux +=  get_lambda(i)^2 / (1.0 / ap -1)
+        s += get_lambda(i)^2
     end
     return 0.5 + aux/s
 end
 
-real_taui(tau) = real_taui(tau, fill(one(eltype(tau)) / sqrt(length(tau)), length(tau)))
+real_taui(tau::AbstractArray{T}) where T<:Real = real_taui(tau, one(T) / sqrt(length(tau)))
 
 @doc raw"""
      to_cov(corr,sigma)
