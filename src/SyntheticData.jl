@@ -105,9 +105,8 @@ function gen_series!(dt::AbstractArray{T},tau::AbstractArrayOrScalar{S},lambda::
     end
 end
 
-gen_series!(dt::AbstractArray{<:Real}, tau::AbstractArrayOrScalar{<:Real};  sigma::Real=1.0, rng::AbstractRNG = Random.default_rng()) =
-    gen_series!(dt, tau, fill( one( eltype( tau)) / sqrt( length( tau)), length( tau)), sigma=sigma, rng=rng)
-
+gen_series!(dt::AbstractArray{<:Real}, tau::AbstractArrayOrScalar{<:Real};  sigma::Real = 1.0, rng::AbstractRNG = Random.default_rng()) =
+    gen_series!(dt, tau, one(eltype(tau)) / convert(eltype(tau),sqrt(length(tau))), sigma=sigma, rng=rng)
 @doc raw"""
     gen_series(mu, tau[, lambda]; N=1000, sigma, rng::AbstractRNG = Random.default_rng())
 
@@ -120,7 +119,7 @@ function gen_series(mu::T, tau::AbstractArrayOrScalar{S}; N::Int64=1000,sigma::V
     return dt.+ mu
 end
 
-function gen_series(mu::T,tau::AbstractArrayOrScalar{S},lambda::AbstractArrayOrScalar{R};sigma::V=1.0, N::Int64=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real,R<:Real,V<:Real}
+function gen_series(mu::T,tau::AbstractArrayOrScalar{S},lambda::AbstractArrayOrScalar{R};sigma::V = 1.0, N::Int64=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real,R<:Real,V<:Real}
     U = float(promote_type(T,S,R,V))
     dt =zeros(U,N);
     gen_series!(dt,tau,lambda,sigma=sigma,rng=rng)
@@ -140,7 +139,7 @@ function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::Abst
     L = LinearAlgebra.cholesky(cov).L;
     temp = similar(mu,U)
     for i in 1:np
-        gen_series!(view(res,i,:),tau,lambda,sigma=1.0,rng=rng)
+        gen_series!(view(res,i,:),tau,lambda,sigma=one(U),rng=rng)
     end
     for j in axes(res,2)
         LinearAlgebra.mul!(temp,L,view(res,:,j))
@@ -150,7 +149,7 @@ function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::Abst
 end
 
 gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:AbstractFloat}, tau::AbstractArrayOrScalar{<:Real}; N =1000, rng::AbstractRNG = Random.default_rng())=
-    gen_cov_series(mu,cov,tau,fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),rng=rng,N=N)
+    gen_cov_series(mu,cov,tau,one(eltype(tau))/convert(eltype(tau),sqrt(length(tau))),rng=rng,N=N)
 
 @doc raw"""
      real_taui(tau [,lambda])
