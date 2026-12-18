@@ -101,13 +101,13 @@ It generates a Monte Carlo Series of length `N` with autocorrelations defined by
 """
 function gen_series(mu, tau; N::Int64=1000,sigma=1.0, rng::AbstractRNG = Random.default_rng())
     dt = zeros(N)
-    gen_series!(dt,tau,N=N,sigma=sigma,rng=rng)
+    gen_series!(dt,tau,sigma=sigma,rng=rng)
     return dt.+ mu
 end
 
 function gen_series(μ,tau::Vector,λ::Vector;sigma::Float64=1.0, N::Int64=1000, rng::AbstractRNG = Random.default_rng())
     dt =zeros(N);
-    gen_series!(dt,tau,λ,N=N,sigma=sigma,rng=rng)
+    gen_series!(dt,tau,λ,sigma=sigma,rng=rng)
 
     return dt.+μ
 end
@@ -117,15 +117,16 @@ end
 
 t generates `length(mu)` Monte Carlo series of length `N` with autocorrelations defined by `tau` and `lambda` and covariance defined by `cov`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed. It returns the Monte Carlo series generated.
 """
-function gen_cov_series(mu, cov, tau, lambda; N=1000, rng::AbstractRNG = Random.default_rng())
-    T = eltype(mu)
+function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau, lambda; N=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real}
+    length(mu) == size(cov,1) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
+    U = float(promote_type(S,T))
     np = length(mu)
-    res = zeros(T,np,N);
+    res = zeros(U,np,N);
     L = LinearAlgebra.cholesky(cov).L;
-    temp = similar(mu)
+    temp = similar(mu,U)
 
     for i in 1:np
-        gen_series!(view(res,i,:),tau,lambda,sigma=1.0,N=N,rng=rng)
+        gen_series!(view(res,i,:),tau,lambda,sigma=1.0,rng=rng)
     end
     for j in axes(res,2)
         LinearAlgebra.mul!(temp,L,view(res,:,j))
@@ -134,10 +135,9 @@ function gen_cov_series(mu, cov, tau, lambda; N=1000, rng::AbstractRNG = Random.
     return res;
 end
 
-gen_cov_series(mu,cov,tau;N =1000, rng::AbstractRNG = Random.default_rng()) =
-    gen_cov_series(mu,cov,tau,
-                   fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),
-                   N=N,rng=rng)
+gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:Real},tau;N =1000, rng::AbstractRNG = Random.default_rng())=
+    gen_cov_series(mu,cov,tau,fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),rng=rng)
+
 @doc raw"""
      real_taui(tau [,lambda])
 
