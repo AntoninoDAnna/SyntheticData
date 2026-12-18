@@ -94,7 +94,7 @@ end
 
 function __validate_tau_and_lambda(tau::AbstractArrayOrScalar{<:Real}, lambda::Real)
     all(>=(0),tau) || throw(ArgumentError("all elements in tau must be non-negative"))
-    lambda!=0 || throw(ArgumentError("lambda must non-zero"))
+    lambda!=0 || throw(ArgumentError("lambda must be  non-zero"))
     nothing
 end
 
@@ -228,7 +228,6 @@ function real_taui(tau::AbstractArrayOrScalar{T}, lambda::AbstractArrayOrScalar{
 end
 
 real_taui(tau::AbstractArrayOrScalar{T}) where T<:Real = real_taui(tau, one(T) / convert(float(T),sqrt(length(tau))))
-
 @doc raw"""
     to_cov(corr, sigma)
 
