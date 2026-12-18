@@ -165,10 +165,10 @@ function real_taui(tau::AbstractArrayOrScalar{T}, lambda::AbstractArrayOrScalar{
     get_lambda = __get_function(lambda)
     for (i,t) in enumerate(tau)
         ap = iszero(t) ? zero(U) : exp(-one(U)/t)
-        aux +=  get_lambda(i)^2 / (1.0 / ap -1)
+        aux +=  get_lambda(i)^2 / (one(U) / ap -1)
         s += get_lambda(i)^2
     end
-    return 0.5 + aux/s
+    return one(U)/2 + aux/s
 end
 
 real_taui(tau::AbstractArrayOrScalar{T}) where T<:Real = real_taui(tau, one(T) / sqrt(length(tau)))
