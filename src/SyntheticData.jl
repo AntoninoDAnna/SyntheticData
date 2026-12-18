@@ -132,7 +132,7 @@ end
 
 t generates `length(mu)` Monte Carlo series of length `N` with autocorrelations defined by `tau` and `lambda` and covariance defined by `cov`. If `lambda` is not given, then `lambda = 1/\sqrt{length(tau)}` is assumed. It returns the Monte Carlo series generated.
 """
-function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::AbstractArrayOrScalar{V},lambda::AbstractArrayOrScalar{R}; N=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real,V<:Real,R<:Real}
+function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::AbstractArrayOrScalar{V},lambda::AbstractArrayOrScalar{R}; N=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:AbstractFloat,V<:Real,R<:Real}
     length(mu) == size(cov,1) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
     U = float(promote_type(S,T,V,R))
     np = length(mu)
