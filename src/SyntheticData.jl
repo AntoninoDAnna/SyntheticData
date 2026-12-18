@@ -9,12 +9,27 @@ function __validate_N(N::Integer, Nmin::Integer, what::AbstractString)
     nothing
 end
 
+function __validate_sigma(sigma::Real)
+    sigma >= 0 || throw(ArgumentError("sigma must be non-negative, got sigma = $sigma"))
+    nothing
+end
+
+function __validate_mu_cov(mu::AbstractArray, cov::AbstractMatrix)
+    all(==(length(mu)), size(cov)) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
+    nothing
+end
+
+# `cov` given as a multiple of the identity (e.g. `I`, `2.0I`): build the dense matrix
+# in the floating-point type of `mu` and `cov`.
+__dense_cov(mu::AbstractArray{T}, cov::LinearAlgebra.UniformScaling{S}) where {T<:Real,S<:Real} =
+    Matrix{float(promote_type(T,S))}(cov, length(mu), length(mu))
+
 @doc raw"""
     gen_data(mu, sigma; N=1000, data=false, rng::AbstractRNG = Random.default_rng())
 
 It draws `N` random numbers from the Normal Distribution ``\mathcal{N}(x,\mu,\sigma^2)``, with
-``\mu`` = `mu` and ``\sigma`` = `sigma` (a standard deviation). `mu` and `sigma` can be any `Real`;
-the data are generated in `float(promote_type(typeof(mu), typeof(sigma)))`.
+``\mu`` = `mu` and ``\sigma`` = `sigma` (a standard deviation). `mu` and `sigma` can be any `Real`,
+with `sigma >= 0` (otherwise an `ArgumentError` is thrown); the data are generated in `float(promote_type(typeof(mu), typeof(sigma)))`.
 `N` must be an `Integer` with `N >= 2`, since the variance cannot be estimated from a single
 value; otherwise an `ArgumentError` is thrown.
 `rng` specifies the Random Number Generator, which defaults to `Random.default_rng()`.
@@ -24,6 +39,7 @@ If `data` is set to `true`, it returns `(mean, var, x)`, where `x` is the vector
 """
 function gen_data(mu::T, sigma::S; N::Integer=1000, data=false, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real}
     __validate_N(N, 2, "to estimate the variance")
+    __validate_sigma(sigma)
     U = float(promote_type(T,S))
     aux = randn(rng,U,N)
     for i in eachindex(aux)
@@ -41,8 +57,10 @@ It draws `N` vectors of length `length(mu)` from the Multivariate Normal Distrib
 ``\mathcal{N}(\vec x,\vec\mu,\Sigma)``, with ``\vec\mu`` = `mu` and ``\Sigma`` = `cov`.
 `mu` can be any array with `Real` elements (it is read in linear order, as `vec(mu)`);
 `cov` must be a positive definite matrix with floating-point elements
-(`AbstractMatrix{<:AbstractFloat}`), since it is factorised with a Cholesky decomposition.
-A `DimensionMismatch` is thrown if `length(mu) != size(cov,1)`.
+(`AbstractMatrix{<:AbstractFloat}`), since it is factorised with a Cholesky decomposition, or a
+multiple of the identity such as `LinearAlgebra.I` or `2.0I`, which is expanded to a
+`length(mu)×length(mu)` matrix. A `DimensionMismatch` is thrown unless `cov` is a
+`length(mu)×length(mu)` matrix.
 `N` must be an `Integer` with `N >= 2`, since the covariance cannot be estimated from a single
 vector; otherwise an `ArgumentError` is thrown.
 
@@ -51,7 +69,7 @@ It returns the tuple `(mean, C)`, where `mean` is the observed mean as a vector 
 it returns `(mean, C, x)`, where `x` is the `length(mu)×N` matrix of drawn data (one vector per column).
 """
 function gen_cov_data(mu::AbstractArray{T}, cov::AbstractMatrix{S}; data=false, N::Integer=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:AbstractFloat}
-    length(mu) == size(cov,1) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
+    __validate_mu_cov(mu, cov)
     __validate_N(N, 2, "to estimate the covariance")
     U = float(promote_type(T,S))
     m = vec(mu)
@@ -72,6 +90,9 @@ function gen_cov_data(mu::AbstractArray{T}, cov::AbstractMatrix{S}; data=false, 
     return data ? (mean,C,aux) : (mean,C)
 end
 
+gen_cov_data(mu::AbstractArray{<:Real}, cov::LinearAlgebra.UniformScaling{<:Real}; kwargs...) =
+    gen_cov_data(mu, __dense_cov(mu, cov); kwargs...)
+
 @doc raw"""
     random_walk(mu; sigma=1, N=1000, rng::AbstractRNG = Random.default_rng())
 
@@ -82,13 +103,15 @@ If the proposal satisfies `abs(x[i] - mu) <= sigma` it is accepted, otherwise it
 previous value is repeated, `x[i] = x[i-1]`. Hence every value lies in `[mu - sigma, mu + sigma]`,
 and consecutive values are often equal.
 
-`N` must be an `Integer` with `N >= 1`, otherwise an `ArgumentError` is thrown. The default `sigma`
+`N` must be an `Integer` with `N >= 1` and `sigma` must be non-negative, otherwise an
+`ArgumentError` is thrown. The default `sigma`
 is one in the floating-point type of `mu`, so the result has type
 `float(promote_type(typeof(mu), typeof(sigma)))` (e.g. `Float32` for `random_walk(1f0)`).
 It returns a vector of length `N` with the generated data.
 """
 function random_walk(mu::T; sigma::S=one(float(T)), N::Integer=1000, rng::AbstractRNG = Random.default_rng()) where {T <: Real, S <: Real}
     __validate_N(N, 1, "to generate a random walk")
+    __validate_sigma(sigma)
     U = float(promote_type(T,S))
     x = zeros(U,N);
     x[1] = mu
@@ -125,9 +148,10 @@ __default_lambda(tau) = (F = float(eltype(tau)); one(F) / sqrt(F(length(tau))))
 
 It generates a Monte Carlo series of length `length(dt)` with zero mean, with autocorrelations
 defined by `tau` and `lambda`, and stores it in `dt` (overwriting its content). `sigma` is the
-standard deviation of the innovations of each mode; its default is one in the floating-point type
-of `dt`, `tau` and `lambda`, so that `Float32` input is not promoted. `dt` must not be empty,
-otherwise an `ArgumentError` is thrown. It returns `dt`.
+standard deviation of the innovations of each mode and must be non-negative; its default is one
+in the floating-point type of `dt`, `tau` and `lambda`, so that `Float32` input is not promoted.
+`dt` must be a non-empty array with floating-point elements (`AbstractArray{<:AbstractFloat}`);
+an empty `dt` or a negative `sigma` throw an `ArgumentError`. It returns `dt`.
 
 `tau` (the autocorrelation times ``\tau_k``) and `lambda` (the mode amplitudes ``\lambda_k``) can each be
 a scalar or an array. All elements of `tau` must be non-negative; `tau = 0` gives an uncorrelated mode.
@@ -138,8 +162,9 @@ Invalid `tau` or `lambda` throw an `ArgumentError` or a `DimensionMismatch`.
 The variance of the series is ``\sigma^2\sum_k\lambda_k^2``, so it equals ``\sigma^2`` only
 if ``\sum_k \lambda_k^2 = 1`` (true for the default `lambda`).
 """
-function gen_series!(dt::AbstractArray{T},tau::AbstractArrayOrScalar{S},lambda::AbstractArrayOrScalar{V}; sigma::R=one(float(promote_type(T,S,V))), rng::AbstractRNG = Random.default_rng()) where {T<:Real, S<:Real,V<:Real,R<:Real}
+function gen_series!(dt::AbstractArray{T},tau::AbstractArrayOrScalar{S},lambda::AbstractArrayOrScalar{V}; sigma::R=one(float(promote_type(T,S,V))), rng::AbstractRNG = Random.default_rng()) where {T<:AbstractFloat, S<:Real,V<:Real,R<:Real}
     isempty(dt) && throw(ArgumentError("dt must not be empty"))
+    __validate_sigma(sigma)
     __validate_tau_and_lambda(tau,lambda)
     U = float(promote_type(T,S,V,R))
     N=length(dt)
@@ -158,7 +183,7 @@ function gen_series!(dt::AbstractArray{T},tau::AbstractArrayOrScalar{S},lambda::
     return dt
 end
 
-gen_series!(dt::AbstractArray{T}, tau::AbstractArrayOrScalar{S}; sigma::Real=one(float(promote_type(T,S))), rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real} =
+gen_series!(dt::AbstractArray{T}, tau::AbstractArrayOrScalar{S}; sigma::Real=one(float(promote_type(T,S))), rng::AbstractRNG = Random.default_rng()) where {T<:AbstractFloat,S<:Real} =
     gen_series!(dt, tau, __default_lambda(tau), sigma=sigma, rng=rng)
 
 @doc raw"""
@@ -166,9 +191,9 @@ gen_series!(dt::AbstractArray{T}, tau::AbstractArrayOrScalar{S}; sigma::Real=one
 
 It generates a Monte Carlo series of length `N` with mean `mu`, with autocorrelations defined by `tau`
 and `lambda` (see [`gen_series!`](@ref)). `sigma` is the standard deviation of the innovations of
-each mode; its default is one in the floating-point type of `mu`, `tau` and `lambda`, so that
-`Float32` input gives a `Float32` series. `N` must be an `Integer` with `N >= 1`, otherwise an
-`ArgumentError` is thrown. It returns the generated series as a vector.
+each mode and must be non-negative; its default is one in the floating-point type of `mu`, `tau`
+and `lambda`, so that `Float32` input gives a `Float32` series. `N` must be an `Integer` with
+`N >= 1`. Invalid `N` or `sigma` throw an `ArgumentError`. It returns the generated series as a vector.
 
 `tau` (the autocorrelation times ``\tau_k``) and `lambda` (the mode amplitudes ``\lambda_k``) can each be
 a scalar or an array. All elements of `tau` must be non-negative; `tau = 0` gives an uncorrelated mode.
@@ -206,7 +231,9 @@ All components share the same `tau` and `lambda`.
 
 `mu` can be any array with `Real` elements (it is read in linear order, as `vec(mu)`).
 `cov` must be a positive definite matrix with floating-point elements
-(`AbstractMatrix{<:AbstractFloat}`); a `DimensionMismatch` is thrown if `length(mu) != size(cov,1)`.
+(`AbstractMatrix{<:AbstractFloat}`), or a multiple of the identity such as `LinearAlgebra.I` or
+`2.0I`, which is expanded to a `length(mu)×length(mu)` matrix. A `DimensionMismatch` is thrown
+unless `cov` is a `length(mu)×length(mu)` matrix.
 `N` must be an `Integer` with `N >= 1`, otherwise an `ArgumentError` is thrown.
 The covariance of the result is `cov` only if ``\sum_k \lambda_k^2 = 1`` (true for the default
 `lambda`); in general it is `cov * sum(lambda.^2)`. The rules for `tau` and `lambda` are the same as
@@ -215,7 +242,7 @@ in [`gen_series!`](@ref).
 It returns a `length(mu)×N` matrix: row `i` is the series of the `i`-th component.
 """
 function gen_cov_series(mu::AbstractArray{T}, cov::AbstractMatrix{S}, tau::AbstractArrayOrScalar{V},lambda::AbstractArrayOrScalar{R}; N::Integer=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:AbstractFloat,V<:Real,R<:Real}
-    length(mu) == size(cov,1) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
+    __validate_mu_cov(mu, cov)
     __validate_N(N, 1, "to generate a series")
     U = float(promote_type(S,T,V,R))
     m = vec(mu)
@@ -235,6 +262,9 @@ end
 
 gen_cov_series(mu::AbstractArray{<:Real},cov::AbstractMatrix{<:AbstractFloat}, tau::AbstractArrayOrScalar{<:Real}; N::Integer=1000, rng::AbstractRNG = Random.default_rng())=
     gen_cov_series(mu,cov,tau,__default_lambda(tau),rng=rng,N=N)
+
+gen_cov_series(mu::AbstractArray{<:Real}, cov::LinearAlgebra.UniformScaling{<:Real}, args...; kwargs...) =
+    gen_cov_series(mu, __dense_cov(mu, cov), args...; kwargs...)
 
 @doc raw"""
     real_taui(tau [,lambda])
