@@ -3,12 +3,13 @@ import LinearAlgebra
 using Random
 
 @doc raw"""
-    gen_data(mu, sigma; N=1000,data=false, rng::AbstractRNG = Random.default_rng())
+    gen_data(mu::T, sigma::S; N=1000,data=false, rng::AbstractRNG = Random.default_rng()) where {T<:Real, S<:Real}
 
 It draws `N` random number from the Normal Distribution \mathcal{N}(x,`mu`, `sigma`^2). `rng` specificy the Random Number Generator, which default to `Random.default_rng()`. It returns the observed mean and variance. If `data` is set to `true`, it returns the drawn data.
 """
-function gen_data(mu, sigma; N=1000, data=false, rng::AbstractRNG = Random.default_rng())
-    aux = randn(rng,typeof(mu),N)
+function gen_data(mu::T, sigma::S; N=1000, data=false, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:Real}
+    U = float(promote_type(T,S))
+    aux = randn(rng,U,N)
     for i in eachindex(aux)
         aux[i] = aux[i]*sigma+mu;
     end
@@ -22,20 +23,20 @@ end
 
  It draws `N` vectors of length `length(mu)` from the  Multivariate Normal Distribution \mathcal{N}(x,`mu`,`cov`). It returns the observed mean and covariance matrix. If `data` is set to `true`, it returns the drawn data.
 """
-function gen_cov_data(mu, cov; data=false, N::Int=1000, rng::AbstractRNG = Random.default_rng())
+function gen_cov_data(mu::AbstractArray{T}, cov::AbstractMatrix{S}; data=false, N::Int=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:AbstractFloat}
+    U = float(promote_type(T,S))
     if size(cov,1)!=length(mu)
         error("Dimension mismatch: the `mu` and `cov` have uncompatible dimensions")
     end
     L = LinearAlgebra.cholesky(cov).L;
-    aux = randn(rng,eltype(mu),length(mu),N)
-    temp = similar(mu)
-
+    aux = randn(rng,U,length(mu),N)
+    temp = similar(mu,U)
     for j in axes(aux,2)
         LinearAlgebra.mul!(temp,L,view(aux,:,j))
         aux[:,j] .= temp .+mu
     end
     mean = sum(aux,dims=2)./N
-    C= zeros(length(mu),length(mu))
+    C= zeros(U,length(mu),length(mu))
     for i in eachindex(mu), j in eachindex(mu)
          C[i,j]=sum((aux[i,t]-mean[i])*(aux[j,t]-mean[j]) for t in 1:N)/(N-1)
     end
@@ -52,12 +53,12 @@ Standard Normal Distribution ``\mathcal{N}(x,0,1)``, i.e. each step is drawn fro
 If the proposal satisfies `abs(x[i] - mean) <= tol` it is accepted, otherwise it is rejected and the
 previous value is repeated, `x[i] = x[i-1]`. It returns a vector with the generated data.
 """
-function random_walk(mean; tol=1.0, N=1000, rng::AbstractRNG = Random.default_rng())
-    x = zeros(N);
-    T = eltype(mean)
+function random_walk(mean::T; tol::S=1.0, N=1000, rng::AbstractRNG = Random.default_rng()) where {T <: Real, S <: Real}
+    U = float(promote_type(T,S))
+    x = zeros(U,N);
     x[1] = mean
     for i in 2:N
-        x[i] = x[i-1] + randn(rng, T)*tol
+        x[i] = x[i-1] + randn(rng, U)*tol
         if abs(x[i] - mean) > tol
             x[i] = x[i-1]
         end
