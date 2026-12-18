@@ -130,6 +130,7 @@ function gen_series!(dt::AbstractArray{T},tau::AbstractArrayOrScalar{S},lambda::
             dt[i]+= _lambda(k)*nu[i]
         end
     end
+    return dt
 end
 
 gen_series!(dt::AbstractArray{<:Real}, tau::AbstractArrayOrScalar{<:Real};  sigma::Real = 1.0, rng::AbstractRNG = Random.default_rng()) =
