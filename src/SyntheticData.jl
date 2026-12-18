@@ -170,7 +170,7 @@ function real_taui(tau::AbstractArrayOrScalar{T}, lambda::AbstractArrayOrScalar{
     return one(U)/2 + aux/s
 end
 
-real_taui(tau::AbstractArrayOrScalar{T}) where T<:Real = real_taui(tau, one(T) / sqrt(length(tau)))
+real_taui(tau::AbstractArrayOrScalar{T}) where T<:Real = real_taui(tau, one(T) / convert(T,sqrt(length(tau))))
 
 @doc raw"""
      to_cov(corr,sigma)
