@@ -25,9 +25,7 @@ end
 """
 function gen_cov_data(mu::AbstractArray{T}, cov::AbstractMatrix{S}; data=false, N::Int=1000, rng::AbstractRNG = Random.default_rng()) where {T<:Real,S<:AbstractFloat}
     U = float(promote_type(T,S))
-    if size(cov,1)!=length(mu)
-        error("Dimension mismatch: the `mu` and `cov` have uncompatible dimensions")
-    end
+    length(mu) == size(cov,1) || throw(DimensionMismatch("mu and cov have incompatible dimensions."))
     L = LinearAlgebra.cholesky(cov).L;
     aux = randn(rng,U,length(mu),N)
     temp = similar(mu,U)
