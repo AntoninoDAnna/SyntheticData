@@ -99,7 +99,7 @@ function gen_series!(dt::AbstractArray{T},tau::AbstractArrayOrScalar{S},lambda::
         nu[1] = randn(rng,U)*sigma
         dt[1] += _lambda(k)*nu[1]
         for i in 2:N
-            nu[i] = sqrt(1-ap^2)*randn(rng,U)*sigma + ap*nu[i-1]
+            nu[i] = sqrt(one(U)-ap^2)*randn(rng,U)*sigma + ap*nu[i-1]
             dt[i]+= _lambda(k)*nu[i]
         end
     end
@@ -165,7 +165,7 @@ function real_taui(tau::AbstractArrayOrScalar{T}, lambda::AbstractArrayOrScalar{
     get_lambda = __get_function(lambda)
     for (i,t) in enumerate(tau)
         ap = iszero(t) ? zero(U) : exp(-one(U)/t)
-        aux +=  get_lambda(i)^2 / (one(U) / ap -1)
+        aux +=  get_lambda(i)^2 / (one(U) / ap - one(U))
         s += get_lambda(i)^2
     end
     return one(U)/2 + aux/s
