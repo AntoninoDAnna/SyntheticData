@@ -73,8 +73,9 @@ __get_lambda(lambda::AbstractArray) = k-> lambda[k]
 
  It generates a Monte Carlo series of length `N`, with autocorrelations defined by `tau` and `lambda`. The resulting series is stored in `dt`. If `lambda` is not given, then `lambda` = 1/\sqrt{length(tau)}` is assumed.
 """
-function gen_series!(dt,tau,lambda;N=1000,sigma=1.0, rng::AbstractRNG = Random.default_rng())
+function gen_series!(dt,tau,lambda;sigma=1.0, rng::AbstractRNG = Random.default_rng())
     T = eltype(dt)
+    N=length(dt)
     nu = zeros(T,N)
     dt .= zero(T)
     _lambda = __get_lambda(lambda)
@@ -89,10 +90,8 @@ function gen_series!(dt,tau,lambda;N=1000,sigma=1.0, rng::AbstractRNG = Random.d
     end
 end
 
-gen_series!(dt, tau; N=1000, sigma=1.0, rng::AbstractRNG = Random.default_rng()) =
-    gen_series!(dt, tau,
-                fill( one( eltype( tau)) / sqrt( length( tau)), length( tau)),
-                N = N, sigma=sigma, rng=rng)
+gen_series!(dt, tau;  sigma=1.0, rng::AbstractRNG = Random.default_rng()) =
+    gen_series!(dt, tau, fill( one( eltype( tau)) / sqrt( length( tau)), length( tau)), sigma=sigma, rng=rng)
 
 @doc raw"""
     gen_series(mu, tau[, lambda]; N=1000, sigma, rng::AbstractRNG = Random.default_rng())
