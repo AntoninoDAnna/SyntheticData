@@ -148,7 +148,7 @@ function gen_cov_series(mu::AbstractVector{T}, cov::AbstractMatrix{S}, tau::Abst
 end
 
 gen_cov_series(mu::AbstractVector{<:Real},cov::AbstractMatrix{<:Real}, tau::AbstractArray{<:Real}; N =1000, rng::AbstractRNG = Random.default_rng())=
-    gen_cov_series(mu,cov,tau,fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),rng=rng)
+    gen_cov_series(mu,cov,tau,fill(one(eltype(tau))/sqrt(length(tau)),length(tau)),rng=rng,N=N)
 
 @doc raw"""
      real_taui(tau [,lambda])
