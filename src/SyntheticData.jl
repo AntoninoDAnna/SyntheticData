@@ -35,7 +35,7 @@ It draws `N` vectors of length `length(mu)` from the Multivariate Normal Distrib
 floating-point elements (`AbstractMatrix{<:AbstractFloat}`), since it is factorised with a
 Cholesky decomposition. A `DimensionMismatch` is thrown if `length(mu) != size(cov,1)`.
 
-It returns the tuple `(mean, C)`, where `mean` is the observed mean as a `length(mu)×1` matrix and
+It returns the tuple `(mean, C)`, where `mean` is the observed mean and
 `C` is the observed (unbiased) covariance matrix. If `data` is set to `true`, it returns
 `(mean, C, x)`, where `x` is the `length(mu)×N` matrix of drawn data (one vector per column).
 """
@@ -55,7 +55,7 @@ function gen_cov_data(mu::AbstractArray{T}, cov::AbstractMatrix{S}; data=false, 
          C[i,j]=sum((aux[i,t]-mean[i])*(aux[j,t]-mean[j]) for t in 1:N)/(N-1)
     end
 
-    return data ? (mean,C,aux) : (mean,C)
+    return data ? (vec(mean),C,aux) : (vec(mean),C)
 end
 
 @doc raw"""
